@@ -56,7 +56,16 @@
           <span class="meta-sep">:</span>
           <span class="meta-val meta-url">{{ apiUrl }}</span>
         </div>
-        <button class="publish-btn">Publish to MD Dashboard</button>
+        <button
+          v-if="publishStatus !== 'published'"
+          class="publish-btn"
+          @click="pd = { show:true, step:'confirm', name:props.name }"
+        >Publish to MD Dashboard</button>
+        <button
+          v-else
+          class="unpublish-btn"
+          @click="ud = { show:true, step:'confirm', name:props.name }"
+        >Unpublish Data</button>
         <button class="export-btn" @click="exportCsv">Export Table</button>
       </aside>
 
@@ -154,16 +163,163 @@
         </div>
       </section>
     </div>
+    <!-- Publish dialog -->
+    <div v-if="pd.show" class="modal-overlay">
+      <div class="modal pub-modal">
+        <template v-if="pd.step === 'confirm'">
+          <div class="pub-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" class="pub-svg">
+              <path d="M12 3v10M12 3L8 7M12 3l4 4" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 14v5a1 1 0 001 1h14a1 1 0 001-1v-5" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h3 class="modal-title">Publish to MD Dashboard</h3>
+          <p class="modal-sub">Register <strong>{{ pd.name }}</strong> as a data resource in iPortal.</p>
+          <div class="modal-actions">
+            <button class="modal-btn" @click="pd.show = false">Cancel</button>
+            <button class="modal-btn primary" @click="doPublish">Publish</button>
+          </div>
+        </template>
+        <template v-else-if="pd.step === 'loading'">
+          <div class="pub-icon-wrap"><div class="pub-spinner"></div></div>
+          <h3 class="modal-title">Publishing…</h3>
+          <p class="modal-sub">Registering <strong>{{ pd.name }}</strong> in iPortal</p>
+        </template>
+        <template v-else-if="pd.step === 'success'">
+          <div class="result-icon">
+            <svg viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" fill="rgba(63,185,80,0.15)" stroke="#3fb950" stroke-width="1.5"/>
+              <path d="M7 12.5l3.5 3.5 6.5-7" stroke="#3fb950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <h3 class="modal-title">Publish Successful</h3>
+          <p class="modal-sub"><strong>{{ pd.name }}</strong> has been registered in MD Dashboard (iPortal).</p>
+
+          <div v-if="pd.isServerUrl || pd.proxiedUrl" class="svc-info-card">
+            <div v-if="pd.isServerUrl" class="svc-info-row">
+              <span class="svc-info-label">Address</span>
+              <span class="svc-info-val" @click="copyVal(pd.isServerUrl, $event)" title="Click to copy">
+                {{ pd.isServerUrl }}
+                <span class="copy-hint">Copy</span>
+              </span>
+            </div>
+            <div v-if="pd.proxiedUrl" class="svc-info-row">
+              <span class="svc-info-label">Service URL</span>
+              <span class="svc-info-val" @click="copyVal(pd.proxiedUrl, $event)" title="Click to copy">
+                {{ pd.proxiedUrl }}
+                <span class="copy-hint">Copy</span>
+              </span>
+            </div>
+            <div v-if="pd.proxiedUrl" class="svc-info-hint">
+              Use <strong>Service URL</strong> in MapStudio to enable field classification
+            </div>
+          </div>
+
+          <div class="modal-actions" style="justify-content:center">
+            <button class="modal-btn primary" @click="pd.show = false">Done</button>
+          </div>
+        </template>
+        <template v-else-if="pd.step === 'fail'">
+          <div class="result-icon">
+            <svg viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" fill="rgba(248,81,73,0.12)" stroke="#f85149" stroke-width="1.5"/>
+              <path d="M8 8l8 8M16 8l-8 8" stroke="#f85149" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h3 class="modal-title" style="color:#f85149">Failed to Publish</h3>
+          <p class="modal-sub"><strong>{{ pd.name }}</strong> could not be registered in iPortal.</p>
+          <p class="fail-reason">{{ pd.reason }}</p>
+          <div class="modal-actions" style="justify-content:center">
+            <button class="modal-btn" @click="pd.show = false">Close</button>
+            <button class="modal-btn primary" @click="pd.step = 'confirm'">Retry</button>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Unpublish dialog -->
+    <div v-if="ud.show" class="modal-overlay">
+      <div class="modal pub-modal">
+        <template v-if="ud.step === 'confirm'">
+          <div class="pub-icon-wrap" style="background:rgba(248,81,73,0.1)">
+            <svg viewBox="0 0 24 24" fill="none" class="pub-svg">
+              <path d="M12 21v-10M12 21l-4-4M12 21l4-4" stroke="#f85149" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 10V5a1 1 0 011-1h14a1 1 0 011 1v5" stroke="#f85149" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h3 class="modal-title">Unpublish from MD Dashboard</h3>
+          <p class="modal-sub">Remove <strong>{{ ud.name }}</strong> from iPortal?</p>
+          <div class="modal-actions">
+            <button class="modal-btn" @click="ud.show = false">Cancel</button>
+            <button class="modal-btn danger-btn" @click="doUnpublish">Unpublish</button>
+          </div>
+        </template>
+        <template v-else-if="ud.step === 'loading'">
+          <div class="pub-icon-wrap"><div class="pub-spinner"></div></div>
+          <h3 class="modal-title">Unpublishing…</h3>
+          <p class="modal-sub">Removing <strong>{{ ud.name }}</strong> from iPortal</p>
+        </template>
+        <template v-else-if="ud.step === 'success'">
+          <div class="result-icon">
+            <svg viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" fill="rgba(63,185,80,0.15)" stroke="#3fb950" stroke-width="1.5"/>
+              <path d="M7 12.5l3.5 3.5 6.5-7" stroke="#3fb950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <h3 class="modal-title">Unpublish Successful</h3>
+          <p class="modal-sub"><strong>{{ ud.name }}</strong> has been removed from MD Dashboard.</p>
+          <div class="modal-actions" style="justify-content:center">
+            <button class="modal-btn primary" @click="ud.show = false">Done</button>
+          </div>
+        </template>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
-import { fetchTableData, fetchTableGeoJson } from '../api/client';
+import { fetchTableData, fetchTableGeoJson, publishTable, unpublishTable } from '../api/client';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 const props = defineProps({ name: { type: String, required: true } });
+
+// Publish state
+const publishStatus = ref(''); // '' | 'published'
+const pd = ref({ show: false, step: 'confirm', name: '', reason: '', isServerUrl: '', proxiedUrl: '' });
+const ud = ref({ show: false, step: 'confirm', name: '' });
+
+async function doPublish() {
+  pd.value.step = 'loading';
+  try {
+    const res = await publishTable(pd.value.name);
+    pd.value.step = 'success';
+    pd.value.isServerUrl = res?.isServerUrl || '';
+    pd.value.proxiedUrl  = res?.proxiedUrl  || '';
+    publishStatus.value = 'published';
+  } catch (e) {
+    const reason = e?.response?.data?.detail || e.message || 'Unknown error';
+    pd.value = { show: true, step: 'fail', name: pd.value.name, reason, isServerUrl: '', proxiedUrl: '' };
+  }
+}
+
+function copyVal(text, e) {
+  navigator.clipboard.writeText(text).then(() => {
+    const el = e.currentTarget;
+    el.classList.add('copied');
+    setTimeout(() => el.classList.remove('copied'), 1500);
+  });
+}
+
+async function doUnpublish() {
+  ud.value.step = 'loading';
+  try {
+    await unpublishTable(ud.value.name);
+  } catch (_) {}
+  ud.value.step = 'success';
+  publishStatus.value = '';
+}
 
 const activeTab = ref('table');
 const page = ref(1);
@@ -368,7 +524,19 @@ watch(
   }
 );
 
-onMounted(loadTableData);
+async function loadPublishStatus() {
+  try {
+    const res = await fetch(`/api/tables`);
+    const json = await res.json();
+    const t = (json.tables || []).find(t => t.name === props.name);
+    publishStatus.value = t?.publishStatus === 'published' ? 'published' : '';
+  } catch (_) {}
+}
+
+onMounted(() => {
+  loadTableData();
+  loadPublishStatus();
+});
 </script>
 
 <style scoped>
@@ -449,6 +617,221 @@ onMounted(loadTableData);
   transition: opacity 0.15s;
 }
 .publish-btn:hover { opacity: 0.85; }
+
+.unpublish-btn {
+  margin-top: 16px;
+  width: 100%;
+  padding: 10px;
+  background: rgba(248,81,73,0.15);
+  color: #f85149;
+  border: 1px solid #f85149;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.unpublish-btn:hover { background: rgba(248,81,73,0.28); }
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.pub-modal {
+  background: #161d25;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 16px;
+  padding: 32px 28px 24px;
+  min-width: 340px;
+  max-width: 420px;
+  text-align: center;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.7);
+}
+.pub-icon-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(45,212,191,0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+.pub-svg { width: 28px; height: 28px; }
+.pub-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(255,255,255,0.15);
+  border-top-color: #2dd4bf;
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.result-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+}
+.result-icon svg { width: 56px; height: 56px; }
+.modal-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0 0 8px;
+  color: var(--text);
+}
+.modal-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0 0 20px;
+}
+.iserver-info {
+  background: rgba(45,212,191,0.06);
+  border: 1px solid rgba(45,212,191,0.2);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 0 0 18px;
+  text-align: left;
+}
+.iserver-info-label {
+  font-size: 11px;
+  color: #2dd4bf;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+.iserver-row {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  padding: 3px 0;
+}
+.iserver-key {
+  flex: 0 0 80px;
+  color: var(--text-muted);
+}
+.iserver-val {
+  flex: 1;
+  color: var(--text);
+  word-break: break-all;
+  font-family: monospace;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  transition: all 0.15s;
+  position: relative;
+}
+.iserver-val:hover { background: rgba(255,255,255,0.06); border-color: rgba(45,212,191,0.3); }
+.iserver-val.copied { background: rgba(45,212,191,0.15); border-color: #2dd4bf; color: #2dd4bf; }
+.copy-hint {
+  display: none;
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: sans-serif;
+}
+.iserver-val:hover .copy-hint { display: inline; }
+.iserver-val.copied::after { content: ' ✓ Copied!'; font-size: 10px; }
+.fail-reason {
+  background: rgba(248,81,73,0.08);
+  border: 1px solid rgba(248,81,73,0.2);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #f85149;
+  text-align: left;
+  margin: 0 0 20px;
+  word-break: break-word;
+}
+.svc-info-card {
+  margin: 14px 0 6px;
+  border: 1px solid rgba(45,212,191,0.15);
+  border-radius: 8px;
+  overflow: hidden;
+  text-align: left;
+}
+.svc-info-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.svc-info-row:last-child { border-bottom: none; }
+.svc-info-label {
+  flex: 0 0 88px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.svc-info-val {
+  flex: 1;
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--text);
+  word-break: break-all;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  transition: all 0.15s;
+  position: relative;
+}
+.svc-info-val:hover { background: rgba(255,255,255,0.05); border-color: rgba(45,212,191,0.3); }
+.svc-info-val.copied { background: rgba(45,212,191,0.12); border-color: #2dd4bf; color: #2dd4bf; }
+.svc-info-val .copy-hint { display: none; font-size: 9px; color: var(--text-muted); margin-left: 4px; font-family: sans-serif; }
+.svc-info-val:hover .copy-hint { display: inline; }
+.svc-info-val.copied::after { content: ' ✓'; }
+.svc-info-hint {
+  padding: 5px 10px 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+  background: rgba(45,212,191,0.05);
+  border-top: 1px solid rgba(45,212,191,0.1);
+}
+.svc-info-hint strong { color: #2dd4bf; }
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.modal-btn {
+  padding: 8px 18px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.modal-btn:hover { background: rgba(255,255,255,0.06); }
+.modal-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.modal-btn.primary:hover { opacity: 0.85; }
+.danger-btn {
+  background: rgba(248,81,73,0.15) !important;
+  border-color: #f85149 !important;
+  color: #f85149 !important;
+}
+.danger-btn:hover { background: rgba(248,81,73,0.28) !important; }
 
 .export-btn {
   margin-top: 8px;

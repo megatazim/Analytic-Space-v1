@@ -22,7 +22,7 @@
         <div class="fields">
           <div class="field">
             <label>iServer URL</label>
-            <input v-model="form.iserver_url" type="text" placeholder="http://172.29.160.1:8090/iserver" />
+            <input v-model="form.iserver_url" type="text" placeholder="http://192.168.0.8:8090/iserver" />
           </div>
           <div class="field">
             <label>Workspace Name</label>
@@ -55,7 +55,7 @@
         <div class="fields">
           <div class="field">
             <label>iPortal URL</label>
-            <input v-model="form.iportal_url" type="text" placeholder="http://172.29.160.1:8190/iportal" />
+            <input v-model="form.iportal_url" type="text" placeholder="http://192.168.0.8:8190/iportal" />
           </div>
           <div class="field-row">
             <div class="field">

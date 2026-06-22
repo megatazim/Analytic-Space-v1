@@ -34,4 +34,12 @@ export function fetchTableGeoJson(name, { column, limit, onProgress } = {}) {
     .then((r) => r.data);
 }
 
+export function publishTable(name) {
+  return api.post(`/tables/${encodeURIComponent(name)}/publish`).then((r) => r.data);
+}
+
+export function unpublishTable(name) {
+  return api.post(`/tables/${encodeURIComponent(name)}/unpublish`).then((r) => r.data);
+}
+
 export default api;
